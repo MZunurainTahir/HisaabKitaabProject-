@@ -1,0 +1,12 @@
+{
+  "name": "hisaabkitab-mern",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "demo": "npm --prefix client run build && STORE=memory npm --prefix server start",
+    "seed": "npm --prefix server run seed",
+    "test": "npm --prefix server test && npm --prefix client test"
+  }
+}

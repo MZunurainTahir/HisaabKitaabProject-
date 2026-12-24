@@ -1,0 +1,16 @@
+# Render Blueprint: one web service serves the API and the built React app.
+services:
+  - type: web
+    name: hisaabkitab
+    runtime: node
+    plan: free
+    buildCommand: npm --prefix client ci --include=dev && npm --prefix client run build && npm --prefix server ci
+    startCommand: npm --prefix server start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false   # paste your Atlas connection string in the Render dashboard

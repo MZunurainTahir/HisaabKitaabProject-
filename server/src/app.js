@@ -46,4 +46,4 @@ export function createApp({ repo, config }) {
   app.use(errorHandler());
   return app;
 }
-export default createApp();
+

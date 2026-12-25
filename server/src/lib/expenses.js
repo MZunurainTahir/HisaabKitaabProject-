@@ -17,29 +17,35 @@ export function validDate(d) {
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== d) {
     throw invalid('Please select a valid date for this expense.', 'date');
   }
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10); // 1 day tolerance for time zones
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   if (d > tomorrow) throw invalid('Expense date cannot be in the future.', 'date');
   if (d < '2000-01-01') throw invalid('Expense date is too far in the past.', 'date');
   return d;
 }
 
-/**
- * Applies every business rule to an already shape-checked body and returns the
- * record ready to store (shares computed on the server, never trusted from the client).
- */
-export function buildExpense(body, trip) {
-  const description = cleanText(body.description, 'Description', 3, 60);
-  const note = cleanText(body.note ?? '', 'Note', 0, 120);
+export function buildExpense(body, group) {
+  const description = cleanText(body.description, 'Description', 3, 80);
+  const note = cleanText(body.note ?? '', 'Note', 0, 240);
   if (!(body.currency in RATES)) throw invalid('Unsupported currency.', 'currency');
   if (!CATEGORIES.includes(body.category)) throw invalid('Please choose a valid category.', 'category');
-  if (!trip.members.some(m => m.id === body.paidBy)) throw invalid('The payer must be a member of the group.', 'paidBy');
+  if (!group.members.some(m => m.id === body.paidBy)) throw invalid('The payer must be a member of the group.', 'paidBy');
 
   const originalPaisa = toPaisa(body.amount, 'Amount');
   const amountPaisa = convertToPkrPaisa(originalPaisa, body.currency);
-  const shares = computeShares(body.splitMode, amountPaisa, body.participants, body.values, trip.members);
+  const shares = computeShares(body.splitMode, amountPaisa, body.participants, body.values, group.members);
+  const receiptUrl = body.receiptUrl ? String(body.receiptUrl).trim() : null;
+
   return {
-    description, note, currency: body.currency, originalPaisa, amountPaisa,
-    paidBy: body.paidBy, date: validDate(body.date), category: body.category,
-    splitMode: body.splitMode, shares
+    description,
+    note,
+    currency: body.currency,
+    originalPaisa,
+    amountPaisa,
+    paidBy: body.paidBy,
+    date: validDate(body.date),
+    category: body.category,
+    splitMode: body.splitMode,
+    shares,
+    receiptUrl
   };
 }

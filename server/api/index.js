@@ -1,17 +1,20 @@
 import { createApp } from '../src/createApp.js';
 import { loadConfig } from '../src/config.js';
-import { connectMongo, createMongoRepo } from '../src/repo/mongo.js';
+import { connectPostgres, createPostgresRepo } from '../src/repo/postgres.js';
 
 let appPromise;
 
 async function getApp() {
   if (!appPromise) {
     appPromise = (async () => {
-      const config = loadConfig();
-      await connectMongo(config.mongoUri);
-      const repo = createMongoRepo();
+      const config = loadConfig({ ...process.env, SERVE_CLIENT: '0' });
+      const pool = await connectPostgres(config.databaseUrl);
+      const repo = createPostgresRepo(pool);
       return createApp({ repo, config });
-    })();
+    })().catch(err => {
+      appPromise = null;
+      throw err;
+    });
   }
   return appPromise;
 }

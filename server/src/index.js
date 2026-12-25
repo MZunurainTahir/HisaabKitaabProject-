@@ -1,27 +1,38 @@
+import bcrypt from 'bcryptjs';
 import { createApp } from './createApp.js';
 import { loadConfig } from './config.js';
-import { createDemoTrip } from './lib/demo.js';
+import { createDemoGroup } from './lib/demo.js';
 import { createMemoryRepo } from './repo/memory.js';
-import { connectMongo, createMongoRepo } from './repo/mongo.js';
-import bcrypt from 'bcryptjs';
+import { connectPostgres, createPostgresRepo } from './repo/postgres.js';
 
 const config = loadConfig();
 let repo;
 
 if (config.store === 'memory') {
   repo = createMemoryRepo();
-  // Demo mode: pre-load the four demo users so every role can be tried without a database.
-  const hash = await bcrypt.hash('demo12345', config.bcryptRounds);
-  const mk = (username, displayName) => repo.createUser({ username, displayName, passwordHash: hash });
-  const [zun, ali, hira, bilal] = [await mk('zun', 'Zun'), await mk('ali', 'Ali'), await mk('hira', 'Hira'), await mk('bilal', 'Bilal')];
-  await createDemoTrip(repo, { leader: zun, guests: { Ali: ali, Hira: hira, Bilal: bilal } });
-  console.log('[demo] In-memory store. Accounts zun / ali / hira / bilal, password demo12345 (leader, member, member, viewer). Data resets on restart.');
+  const hash = await bcrypt.hash('Demo@1234', config.bcryptRounds);
+  const mk = (email, firstName, lastName) => repo.createUser({
+    email,
+    firstName,
+    lastName,
+    displayName: `${firstName} ${lastName}`,
+    dob: '1999-05-15',
+    passwordHash: hash
+  });
+  const [zun, ali, hira, bilal] = await Promise.all([
+    mk('zun@hisaabkitab.app', 'Zun', 'Tahir'),
+    mk('ali@hisaabkitab.app', 'Ali', 'Raza'),
+    mk('hira@hisaabkitab.app', 'Hira', 'Khan'),
+    mk('bilal@hisaabkitab.app', 'Bilal', 'Ahmed')
+  ]);
+  await createDemoGroup(repo, { leader: zun, guests: { Ali: ali, Hira: hira, Bilal: bilal } });
+  console.log('[demo] In-memory store active. Demo accounts: zun@hisaabkitab.app / ali@hisaabkitab.app / hira@hisaabkitab.app / bilal@hisaabkitab.app (Demo@1234)');
 } else {
-  await connectMongo(config.mongoUri);
-  repo = createMongoRepo();
-  console.log('[db] Connected to MongoDB');
+  const pool = await connectPostgres(config.databaseUrl);
+  repo = createPostgresRepo(pool);
+  console.log('[db] Connected to Supabase PostgreSQL');
 }
 
 createApp({ repo, config }).listen(config.port, () => {
-  console.log(`[api] HisaabKitab API listening on http://localhost:${config.port} (${config.nodeEnv}, store=${config.store})`);
+  console.log(`[api] HisaabKitab 3.0 API listening on http://localhost:${config.port} (${config.nodeEnv}, store=${config.store})`);
 });

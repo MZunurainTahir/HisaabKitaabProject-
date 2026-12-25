@@ -8,8 +8,8 @@
 
 **HisaabKitaab 3.0** is an enterprise-hardened, full-stack expense-splitting and group financial ledger powered by **Supabase PostgreSQL**, **Supabase Storage**, **Express**, and **React 18 + Recharts**.
 
-> **Live Frontend URL:** _Pending Vercel deployment_  
-> **Live Backend URL:** _Pending Vercel deployment_  
+> **Live Frontend URL:** https://hisaab-kitaab-project.vercel.app  
+> **Live Backend URL:** https://server-lovat-gamma.vercel.app  
 > **Repository:** https://github.com/MZunurainTahir/HisaabKitaabProject-
 
 ---

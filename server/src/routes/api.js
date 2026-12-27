@@ -80,6 +80,7 @@ export function buildApiRouter({ repo, config }) {
       amountPaisa: e.amountPaisa,
       currency: e.currency,
       originalPaisa: e.originalPaisa,
+      fxRate: e.fxRate,
       paidBy: e.paidBy,
       paidByName: nameOf(group, e.paidBy),
       date: e.date,
@@ -141,6 +142,8 @@ export function buildApiRouter({ repo, config }) {
   /* ─── Health & Docs ─── */
   router.get('/health', (_req, res) => res.json({ status: 'ok', store: repo.kind, time: new Date().toISOString() }));
   router.get('/docs', (_req, res) => res.json({ name: 'HisaabKitab API', version: '3.0.0', endpoints: ENDPOINTS }));
+
+  router.get('/rates', auth, wrap(async (_req, res) => res.json({ rates: await repo.getExchangeRates() })));
 
   /* ─── Auth & Security ─── */
   const authLimiter = config.rateLimit
@@ -538,7 +541,7 @@ export function buildApiRouter({ repo, config }) {
 
   router.post(expensePath, auth, loadGroup, need('expense:create'), validate(S.expenseSchema), wrap(async (req, res) => {
     if (req.group.archivedAt) throw conflict('This group is archived and read-only.');
-    const data = buildExpense(req.body, req.group);
+    const data = buildExpense(req.body, req.group, await repo.getExchangeRates());
     const expense = await repo.createExpense({ ...data, groupId: req.group.id, createdBy: req.user.id });
     await log(
       req.group,
@@ -563,11 +566,16 @@ export function buildApiRouter({ repo, config }) {
     res.json(publicExpense(req.expense, req.group, req.user))
   );
 
+  router.get(`${expensePath}/:expenseId/history`, auth, loadGroup, loadExpense({ allowDeleted: true }), wrap(async (req, res) => {
+    const list = await repo.listExpenseHistory(req.expense.id);
+    res.json({ history: list.map(h => ({ ...h, changedByName: findMember(req.group, h.changedBy)?.name ?? 'Unknown' })) });
+  }));
+
   router.put(`${expensePath}/:expenseId`, auth, loadGroup, loadExpense(), modify, validate(S.expenseSchema), wrap(async (req, res) => {
     if (req.group.archivedAt) throw conflict('This group is archived and read-only.');
     const old = req.expense;
-    const data = buildExpense(req.body, req.group);
-    const updated = await repo.updateExpense(req.group.id, old.id, { ...data, edited: true });
+    const data = buildExpense(req.body, req.group, await repo.getExchangeRates(), old);
+    const updated = await repo.updateExpense(req.group.id, old.id, { ...data, edited: true, updatedBy: req.user.id });
     await log(
       req.group,
       req.user,
@@ -578,14 +586,14 @@ export function buildApiRouter({ repo, config }) {
   }));
 
   router.delete(`${expensePath}/:expenseId`, auth, loadGroup, loadExpense(), modify, wrap(async (req, res) => {
-    await repo.updateExpense(req.group.id, req.expense.id, { deletedAt: new Date() });
+    await repo.updateExpense(req.group.id, req.expense.id, { deletedAt: new Date(), updatedBy: req.user.id });
     await log(req.group, req.user, `Deleted "${req.expense.description}" (${rs(req.expense.amountPaisa)}).`, 'expense:deleted');
     res.json({ id: req.expense.id, deleted: true });
   }));
 
   router.post(`${expensePath}/:expenseId/restore`, auth, loadGroup, loadExpense({ allowDeleted: true }), modify, wrap(async (req, res) => {
     if (!req.expense.deletedAt) throw conflict('That expense is not deleted.');
-    const restored = await repo.updateExpense(req.group.id, req.expense.id, { deletedAt: null });
+    const restored = await repo.updateExpense(req.group.id, req.expense.id, { deletedAt: null, updatedBy: req.user.id });
     await log(req.group, req.user, `Restored "${req.expense.description}".`, 'expense:restored');
     res.json(publicExpense(restored, req.group, req.user));
   }));
@@ -705,6 +713,7 @@ export const ENDPOINTS = [
   ['POST', '/api/auth/change-password', 'authenticated', 'Change password'],
   ['POST', '/api/uploads/receipt', 'authenticated', 'Upload expense receipt to Supabase Storage'],
   ['POST', '/api/uploads/avatar', 'authenticated', 'Upload user avatar to Supabase Storage'],
+  ['GET', '/api/rates', 'authenticated', 'Current exchange rates to PKR'],
   ['GET', '/api/dashboard', 'authenticated', 'Executive KPIs, charts & cross-group activity'],
   ['GET', '/api/expenses', 'authenticated', 'Global paginated expense search & filters'],
   ['GET', '/api/groups', 'authenticated', 'List user groups'],
@@ -719,6 +728,7 @@ export const ENDPOINTS = [
   ['DELETE', '/api/groups/:groupId/members/:memberId', 'OWNER, ADMIN', 'Remove unused member'],
   ['GET', '/api/groups/:groupId/expenses', 'group member', 'Paginated group expenses with filters'],
   ['POST', '/api/groups/:groupId/expenses', 'OWNER, ADMIN, MEMBER', 'Create expense'],
+  ['GET', '/api/groups/:groupId/expenses/:expenseId/history', 'group member', 'Previous versions of an expense'],
   ['PUT', '/api/groups/:groupId/expenses/:expenseId', 'OWNER, ADMIN, creator', 'Update expense'],
   ['DELETE', '/api/groups/:groupId/expenses/:expenseId', 'OWNER, ADMIN, creator', 'Soft delete expense'],
   ['POST', '/api/groups/:groupId/expenses/:expenseId/restore', 'OWNER, ADMIN, creator', 'Restore expense'],

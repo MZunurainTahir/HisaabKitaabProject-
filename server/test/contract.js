@@ -243,6 +243,18 @@ export function apiSuite(label, makeRepo) {
         assert.match(csv.text, /Biryani Lunch/);
       });
 
+      it('keeps history of edits and deletes', async () => {
+        const url = `/api/groups/${ctx.group}/expenses`;
+        const made = await post(url, 'owner', expenseBody({ description: 'History check' }));
+        const one = `${url}/${made.body.id}`;
+        await api.put(one).set(as('owner')).send(expenseBody({ description: 'History edited' }));
+        await api.delete(one).set(as('owner'));
+        const r = await api.get(`${one}/history`).set(as('owner'));
+        assert.equal(r.status, 200);
+        assert.equal(r.body.history.length, 2);
+        assert.equal(r.body.history[1].old.description, 'History check');
+      });
+
       it('proposes and confirms settlement and updates executive dashboard', async () => {
         const prop = await post(`/api/groups/${ctx.group}/settlements`, 'ann', {
           from: ctx.m.ann,

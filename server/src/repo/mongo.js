@@ -90,6 +90,10 @@ export function createMongoRepo() {
       }[f.sort || 'date_desc'];
       return (await Expense.find(query).sort(sort).lean()).map(toExpense);
     },
+    async topExpenses(tripId) {
+      const list = await Expense.find({ tripId, deletedAt: null }).sort({ amountPaisa: -1 }).limit(5).lean();
+      return list.map(toExpense);
+    },
     async updateExpense(tripId, id, patch) {
       if (!validId(id)) return null;
       const doc = await Expense.findOneAndUpdate({ _id: id, tripId }, { $set: patch }, { new: true, runValidators: false }).lean();

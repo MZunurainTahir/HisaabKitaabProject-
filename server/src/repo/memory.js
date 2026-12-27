@@ -96,6 +96,10 @@ export function createMemoryRepo() {
       Object.assign(e, clone(patch));
       return strip(e);
     },
+    async topExpenses(tripId) {
+      const list = await this.listExpenses(tripId);
+      return list.sort((a, b) => b.amountPaisa - a.amountPaisa).slice(0, 5);
+    },
     async purgeDeletedExpensesForMember(tripId, memberId) {
       for (let k = expenses.length - 1; k >= 0; k--) {
         const e = expenses[k];

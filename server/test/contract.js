@@ -298,6 +298,16 @@ export function apiSuite(label, makeRepo) {
         assert.equal((await api.delete(`/api/trips/${ctx.trip}/activity`).set(as('ann'))).status, 403);
         assert.equal((await api.delete(`/api/trips/${ctx.trip}/activity`).set(as('lead'))).status, 204);
       });
+      it('returns top expenses and category totals', async () => {
+        const top = await api.get(`/api/trips/${ctx.trip}/top-expenses`).set(as('lead'));
+        assert.equal(top.status, 200);
+        const amounts = top.body.expenses.map(e => e.amountPaisa);
+        assert.ok(amounts.length > 0 && amounts.length <= 5);
+        assert.deepEqual(amounts, [...amounts].sort((a, b) => b - a));
+        const cat = await api.get(`/api/trips/${ctx.trip}/category-totals`).set(as('lead'));
+        assert.equal(cat.status, 200);
+        assert.ok(Object.values(cat.body.totals).every(v => v > 0));
+      });
       it('health and docs are public', async () => {
         assert.equal((await api.get('/api/health')).body.status, 'ok');
         assert.ok((await api.get('/api/docs')).body.endpoints.length > 20);

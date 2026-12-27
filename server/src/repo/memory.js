@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 
+import { RATES } from '../lib/money.js';
+
 const newId = () => crypto.randomUUID();
 const newInviteCode = () => crypto.randomBytes(6).toString('base64url');
 const clone = o => structuredClone(o);
@@ -165,6 +167,11 @@ export function createMemoryRepo() {
       }
     },
 
+    /* ─── Exchange Rates ─── */
+    async getExchangeRates() {
+      return { ...RATES };
+    },
+
     /* ─── Expenses ─── */
     async createExpense(e) {
       const doc = {
@@ -173,6 +180,7 @@ export function createMemoryRepo() {
         receiptUrl: null,
         deletedAt: null,
         ...clone(e),
+        fxRate: e.fxRate ?? Number((e.amountPaisa / e.originalPaisa).toFixed(4)),
         id: newId(),
         createdAt: new Date(),
         updatedAt: new Date()

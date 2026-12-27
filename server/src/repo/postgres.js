@@ -62,6 +62,7 @@ const toExpense = e => e && {
   note: e.note || '',
   receiptUrl: e.receipt_url || null,
   edited: !!e.edited,
+  fxRate: e.fx_rate == null ? null : Number(e.fx_rate),
   createdBy: e.created_by,
   deletedAt: e.deleted_at || null,
   createdAt: e.created_at,
@@ -334,18 +335,25 @@ export function createPostgresRepo(pool) {
       await pool.query('DELETE FROM public.groups WHERE id = $1', [id]);
     },
 
+    /* ─── Exchange Rates ─── */
+    async getExchangeRates() {
+      const { rows } = await pool.query('SELECT currency, rate_to_pkr FROM public.exchange_rates');
+      return Object.fromEntries(rows.map(r => [r.currency, Number(r.rate_to_pkr)]));
+    },
+
     /* ─── Expenses ─── */
     async createExpense(e) {
       const { rows } = await pool.query(
         `INSERT INTO public.expenses (
           group_id, description, amount_paisa, currency, original_paisa, paid_by,
-          expense_date, category, split_mode, shares, note, receipt_url, edited, created_by
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14)
+          expense_date, category, split_mode, shares, note, receipt_url, edited, created_by, fx_rate
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, $15)
          RETURNING *`,
         [
           e.groupId, e.description, e.amountPaisa, e.currency, e.originalPaisa, e.paidBy,
           e.date, e.category, e.splitMode, JSON.stringify(e.shares), e.note || '',
-          e.receiptUrl || null, !!e.edited, e.createdBy
+          e.receiptUrl || null, !!e.edited, e.createdBy,
+          e.fxRate ?? Number((e.amountPaisa / e.originalPaisa).toFixed(4))
         ]
       );
       return toExpense(rows[0]);
@@ -439,6 +447,7 @@ export function createPostgresRepo(pool) {
         note: 'note',
         receiptUrl: 'receipt_url',
         edited: 'edited',
+        fxRate: 'fx_rate',
         deletedAt: 'deleted_at'
       };
       for (const [k, col] of Object.entries(map)) {

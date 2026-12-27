@@ -23,7 +23,7 @@ export function validDate(d) {
   return d;
 }
 
-export function buildExpense(body, group, rates = RATES, existing = null) {
+export function buildExpense(body, group) {
   const description = cleanText(body.description, 'Description', 3, 80);
   const note = cleanText(body.note ?? '', 'Note', 0, 240);
   if (!(body.currency in RATES)) throw invalid('Unsupported currency.', 'currency');
@@ -31,11 +31,7 @@ export function buildExpense(body, group, rates = RATES, existing = null) {
   if (!group.members.some(m => m.id === body.paidBy)) throw invalid('The payer must be a member of the group.', 'paidBy');
 
   const originalPaisa = toPaisa(body.amount, 'Amount');
-  // An edit keeps the rate the expense was recorded at, unless the currency changes.
-  const fxRate = existing?.currency === body.currency && existing.fxRate
-    ? existing.fxRate
-    : rates[body.currency] ?? RATES[body.currency];
-  const amountPaisa = convertToPkrPaisa(originalPaisa, body.currency, fxRate);
+  const amountPaisa = convertToPkrPaisa(originalPaisa, body.currency);
   const shares = computeShares(body.splitMode, amountPaisa, body.participants, body.values, group.members);
   const receiptUrl = body.receiptUrl ? String(body.receiptUrl).trim() : null;
 
@@ -45,7 +41,6 @@ export function buildExpense(body, group, rates = RATES, existing = null) {
     currency: body.currency,
     originalPaisa,
     amountPaisa,
-    fxRate,
     paidBy: body.paidBy,
     date: validDate(body.date),
     category: body.category,

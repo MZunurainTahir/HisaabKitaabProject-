@@ -62,7 +62,6 @@ const toExpense = e => e && {
   note: e.note || '',
   receiptUrl: e.receipt_url || null,
   edited: !!e.edited,
-  fxRate: e.fx_rate == null ? null : Number(e.fx_rate),
   createdBy: e.created_by,
   deletedAt: e.deleted_at || null,
   createdAt: e.created_at,
@@ -335,25 +334,18 @@ export function createPostgresRepo(pool) {
       await pool.query('DELETE FROM public.groups WHERE id = $1', [id]);
     },
 
-    /* ─── Exchange Rates ─── */
-    async getExchangeRates() {
-      const { rows } = await pool.query('SELECT currency, rate_to_pkr FROM public.exchange_rates');
-      return Object.fromEntries(rows.map(r => [r.currency, Number(r.rate_to_pkr)]));
-    },
-
     /* ─── Expenses ─── */
     async createExpense(e) {
       const { rows } = await pool.query(
         `INSERT INTO public.expenses (
           group_id, description, amount_paisa, currency, original_paisa, paid_by,
-          expense_date, category, split_mode, shares, note, receipt_url, edited, created_by, fx_rate
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, $15)
+          expense_date, category, split_mode, shares, note, receipt_url, edited, created_by
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14)
          RETURNING *`,
         [
           e.groupId, e.description, e.amountPaisa, e.currency, e.originalPaisa, e.paidBy,
           e.date, e.category, e.splitMode, JSON.stringify(e.shares), e.note || '',
-          e.receiptUrl || null, !!e.edited, e.createdBy,
-          e.fxRate ?? Number((e.amountPaisa / e.originalPaisa).toFixed(4))
+          e.receiptUrl || null, !!e.edited, e.createdBy
         ]
       );
       return toExpense(rows[0]);
@@ -447,9 +439,7 @@ export function createPostgresRepo(pool) {
         note: 'note',
         receiptUrl: 'receipt_url',
         edited: 'edited',
-        fxRate: 'fx_rate',
-        deletedAt: 'deleted_at',
-        updatedBy: 'updated_by'
+        deletedAt: 'deleted_at'
       };
       for (const [k, col] of Object.entries(map)) {
         if (k in patch) {
@@ -468,25 +458,6 @@ export function createPostgresRepo(pool) {
         vals
       );
       return toExpense(rows[0]);
-    },
-
-    async listExpenseHistory(expenseId) {
-      const { rows } = await pool.query(
-        'SELECT * FROM public.expense_history WHERE expense_id = $1 ORDER BY id DESC',
-        [expenseId]
-      );
-      return rows.map(r => ({
-        changedBy: r.changed_by,
-        changedAt: r.changed_at,
-        old: {
-          description: r.old_data.description,
-          amountPaisa: Number(r.old_data.amount_paisa),
-          currency: r.old_data.currency,
-          category: r.old_data.category,
-          date: r.old_data.expense_date,
-          deleted: !!r.old_data.deleted_at
-        }
-      }));
     },
 
     async purgeDeletedExpensesForMember(groupId, memberId) {

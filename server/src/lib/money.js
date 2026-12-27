@@ -45,7 +45,8 @@ export function toPaisa(value, label, { allowZero = false } = {}) {
   return paisa;
 }
 
-export function convertToPkrPaisa(originalPaisa, currency, rate = RATES[currency]) {
+export function convertToPkrPaisa(originalPaisa, currency) {
+  const rate = RATES[currency];
   if (!rate) throw invalid('Unsupported currency.', 'currency');
   return Math.round(originalPaisa * rate);
 }

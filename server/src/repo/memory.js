@@ -16,6 +16,7 @@ export function createMemoryRepo() {
   const expenses = [];
   const settlements = [];
   const activity = [];
+  const history = [];
   const usedNonces = new Map();
   const strip = o => (o ? clone(o) : null);
 
@@ -245,8 +246,22 @@ export function createMemoryRepo() {
     async updateExpense(groupId, id, patch) {
       const e = expenses.find(x => x.id === id && x.groupId === groupId);
       if (!e) return null;
+      const { description, amountPaisa, currency, category, date, deletedAt } = e;
+      history.push({
+        expenseId: id,
+        changedBy: patch.updatedBy ?? null,
+        changedAt: new Date(),
+        old: { description, amountPaisa, currency, category, date, deleted: !!deletedAt }
+      });
       Object.assign(e, clone(patch), { updatedAt: new Date() });
       return strip(e);
+    },
+
+    async listExpenseHistory(expenseId) {
+      return history
+        .filter(h => h.expenseId === expenseId)
+        .reverse()
+        .map(({ expenseId: _id, ...h }) => clone(h));
     },
 
     async purgeDeletedExpensesForMember(groupId, memberId) {

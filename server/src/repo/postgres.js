@@ -448,7 +448,8 @@ export function createPostgresRepo(pool) {
         receiptUrl: 'receipt_url',
         edited: 'edited',
         fxRate: 'fx_rate',
-        deletedAt: 'deleted_at'
+        deletedAt: 'deleted_at',
+        updatedBy: 'updated_by'
       };
       for (const [k, col] of Object.entries(map)) {
         if (k in patch) {
@@ -467,6 +468,25 @@ export function createPostgresRepo(pool) {
         vals
       );
       return toExpense(rows[0]);
+    },
+
+    async listExpenseHistory(expenseId) {
+      const { rows } = await pool.query(
+        'SELECT * FROM public.expense_history WHERE expense_id = $1 ORDER BY id DESC',
+        [expenseId]
+      );
+      return rows.map(r => ({
+        changedBy: r.changed_by,
+        changedAt: r.changed_at,
+        old: {
+          description: r.old_data.description,
+          amountPaisa: Number(r.old_data.amount_paisa),
+          currency: r.old_data.currency,
+          category: r.old_data.category,
+          date: r.old_data.expense_date,
+          deleted: !!r.old_data.deleted_at
+        }
+      }));
     },
 
     async purgeDeletedExpensesForMember(groupId, memberId) {

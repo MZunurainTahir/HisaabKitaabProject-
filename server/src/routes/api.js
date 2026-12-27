@@ -570,7 +570,7 @@ export function buildApiRouter({ repo, config }) {
     if (req.group.archivedAt) throw conflict('This group is archived and read-only.');
     const old = req.expense;
     const data = buildExpense(req.body, req.group, await repo.getExchangeRates(), old);
-    const updated = await repo.updateExpense(req.group.id, old.id, { ...data, edited: true });
+    const updated = await repo.updateExpense(req.group.id, old.id, { ...data, edited: true, updatedBy: req.user.id });
     await log(
       req.group,
       req.user,
@@ -581,14 +581,14 @@ export function buildApiRouter({ repo, config }) {
   }));
 
   router.delete(`${expensePath}/:expenseId`, auth, loadGroup, loadExpense(), modify, wrap(async (req, res) => {
-    await repo.updateExpense(req.group.id, req.expense.id, { deletedAt: new Date() });
+    await repo.updateExpense(req.group.id, req.expense.id, { deletedAt: new Date(), updatedBy: req.user.id });
     await log(req.group, req.user, `Deleted "${req.expense.description}" (${rs(req.expense.amountPaisa)}).`, 'expense:deleted');
     res.json({ id: req.expense.id, deleted: true });
   }));
 
   router.post(`${expensePath}/:expenseId/restore`, auth, loadGroup, loadExpense({ allowDeleted: true }), modify, wrap(async (req, res) => {
     if (!req.expense.deletedAt) throw conflict('That expense is not deleted.');
-    const restored = await repo.updateExpense(req.group.id, req.expense.id, { deletedAt: null });
+    const restored = await repo.updateExpense(req.group.id, req.expense.id, { deletedAt: null, updatedBy: req.user.id });
     await log(req.group, req.user, `Restored "${req.expense.description}".`, 'expense:restored');
     res.json(publicExpense(restored, req.group, req.user));
   }));

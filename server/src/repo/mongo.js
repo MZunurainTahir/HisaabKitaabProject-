@@ -94,6 +94,11 @@ export function createMongoRepo() {
       const list = await Expense.find({ tripId, deletedAt: null }).sort({ amountPaisa: -1 }).limit(5).lean();
       return list.map(toExpense);
     },
+    async categoryTotals(tripId) {
+      const totals = {};
+      for (const e of await this.listExpenses(tripId)) totals[e.category] = (totals[e.category] || 0) + e.amountPaisa;
+      return totals;
+    },
     async updateExpense(tripId, id, patch) {
       if (!validId(id)) return null;
       const doc = await Expense.findOneAndUpdate({ _id: id, tripId }, { $set: patch }, { new: true, runValidators: false }).lean();

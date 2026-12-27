@@ -100,6 +100,11 @@ export function createMemoryRepo() {
       const list = await this.listExpenses(tripId);
       return list.sort((a, b) => b.amountPaisa - a.amountPaisa).slice(0, 5);
     },
+    async categoryTotals(tripId) {
+      const totals = {};
+      for (const e of await this.listExpenses(tripId)) totals[e.category] = (totals[e.category] || 0) + e.amountPaisa;
+      return totals;
+    },
     async purgeDeletedExpensesForMember(tripId, memberId) {
       for (let k = expenses.length - 1; k >= 0; k--) {
         const e = expenses[k];

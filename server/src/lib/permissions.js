@@ -1,50 +1,42 @@
 /**
- * Role-Aware Access Control (RBAC) in one central place.
+ * Role-aware access control in ONE place (easy to explain in the viva and to unit-test).
  *
- * OWNER  : full control over group, settings, deletion, archiving, all member roles, expenses, settlements, activity
- * ADMIN  : manage group settings, add/remove/update MEMBER & VIEWER roles, manage any expense/settlement, clear activity
- * MEMBER : create expenses, edit/delete/restore own expenses, propose settlements from self, resolve settlements to self
- * VIEWER : read-only access
+ *  leader : everything inside the trip
+ *  member : read, add expenses, edit/delete only the expenses they created,
+ *           propose payments from themselves, confirm payments made to them
+ *  viewer : read only
  */
-export const ROLES = ['OWNER', 'ADMIN', 'MEMBER', 'VIEWER'];
+export const ROLES = ['leader', 'member', 'viewer'];
 
-export function findMember(group, userId) {
-  if (!group || !userId) return null;
-  return group.members.find(m => m.userId && m.userId === userId) || null;
+export function findMember(trip, userId) {
+  return trip.members.find(m => m.userId && m.userId === userId) || null;
 }
 
+/**
+ * @param me       the caller's member entry (or null when they are not in the trip)
+ * @param action   see the switch below
+ * @param resource { createdBy } for expenses, { fromMember, toMember } for settlements
+ */
 export function can(me, action, resource = {}, userId = null) {
   if (!me) return false;
-  const role = me.role;
-  const isOwner = role === 'OWNER';
-  const isAdmin = role === 'ADMIN';
-  const isPrivileged = isOwner || isAdmin;
-
+  const leader = me.role === 'leader';
   switch (action) {
-    case 'group:read':
+    case 'trip:read':
       return true;
-    case 'group:update':
-    case 'group:archive':
+    case 'trip:update':
+    case 'trip:delete':
+    case 'members:manage':
     case 'activity:clear':
-      return isPrivileged;
-    case 'group:delete':
-      return isOwner;
-    case 'members:manage': {
-      if (!isPrivileged) return false;
-      // Only OWNER can modify an OWNER or assign OWNER/ADMIN roles
-      if (isAdmin && (resource.targetRole === 'OWNER' || resource.newRole === 'OWNER' || resource.newRole === 'ADMIN')) {
-        return false;
-      }
-      return true;
-    }
+    case 'trip:reset':
+      return leader;
     case 'expense:create':
-      return isPrivileged || role === 'MEMBER';
-    case 'expense:modify':
-      return isPrivileged || (role === 'MEMBER' && !!userId && resource.createdBy === userId);
+      return leader || me.role === 'member';
+    case 'expense:modify': // edit, delete, restore
+      return leader || (me.role === 'member' && !!userId && resource.createdBy === userId);
     case 'settlement:propose':
-      return isPrivileged || (role === 'MEMBER' && resource.fromMember === me.id);
-    case 'settlement:resolve':
-      return isPrivileged || (role === 'MEMBER' && resource.toMember === me.id);
+      return leader || (me.role === 'member' && resource.fromMember === me.id);
+    case 'settlement:resolve': // confirm or reject
+      return leader || (me.role !== 'viewer' && resource.toMember === me.id);
     default:
       return false;
   }

@@ -241,6 +241,11 @@ export function buildApiRouter({ repo, config }) {
   }));
 
   /* ------------------------------ summary (new view) ------------------------------ */
+  router.get('/trips/:tripId/top-expenses', auth, loadTrip, wrap(async (req, res) => {
+    const list = await repo.topExpenses(req.trip.id);
+    res.json({ expenses: list.map(e => ({ description: e.description, amountPaisa: e.amountPaisa, date: e.date })) });
+  }));
+
   router.get('/trips/:tripId/summary', auth, loadTrip, wrap(async (req, res) => {
     const [expenses, settlements] = await Promise.all([repo.listExpenses(req.trip.id), repo.listSettlements(req.trip.id)]);
     res.json(buildSummary(req.trip, expenses, settlements));
@@ -322,6 +327,7 @@ export const ENDPOINTS = [
   ['DELETE', '/api/trips/:tripId/expenses/:id', 'leader, or creator', 'Soft delete → 200 · 403'],
   ['POST', '/api/trips/:tripId/expenses/:id/restore', 'leader, or creator', 'Undo delete → 200'],
   ['POST', '/api/trips/:tripId/expenses/:id/repeat', 'leader, member', 'Copy dated today → 201'],
+  ['GET', '/api/trips/:tripId/top-expenses', 'trip member', 'Five biggest expenses'],
   ['GET', '/api/trips/:tripId/summary', 'trip member', 'Totals, balances, simplified debts, categories → 200'],
   ['GET', '/api/trips/:tripId/settlements', 'trip member', 'Payments with status → 200'],
   ['POST', '/api/trips/:tripId/settlements', 'leader, or payer', 'Propose a payment → 201 · 403'],

@@ -80,6 +80,7 @@ export function buildApiRouter({ repo, config }) {
       amountPaisa: e.amountPaisa,
       currency: e.currency,
       originalPaisa: e.originalPaisa,
+      fxRate: e.fxRate,
       paidBy: e.paidBy,
       paidByName: nameOf(group, e.paidBy),
       date: e.date,
@@ -141,6 +142,8 @@ export function buildApiRouter({ repo, config }) {
   /* ─── Health & Docs ─── */
   router.get('/health', (_req, res) => res.json({ status: 'ok', store: repo.kind, time: new Date().toISOString() }));
   router.get('/docs', (_req, res) => res.json({ name: 'HisaabKitab API', version: '3.0.0', endpoints: ENDPOINTS }));
+
+  router.get('/rates', auth, wrap(async (_req, res) => res.json({ rates: await repo.getExchangeRates() })));
 
   /* ─── Auth & Security ─── */
   const authLimiter = config.rateLimit
@@ -538,7 +541,7 @@ export function buildApiRouter({ repo, config }) {
 
   router.post(expensePath, auth, loadGroup, need('expense:create'), validate(S.expenseSchema), wrap(async (req, res) => {
     if (req.group.archivedAt) throw conflict('This group is archived and read-only.');
-    const data = buildExpense(req.body, req.group);
+    const data = buildExpense(req.body, req.group, await repo.getExchangeRates());
     const expense = await repo.createExpense({ ...data, groupId: req.group.id, createdBy: req.user.id });
     await log(
       req.group,
@@ -566,7 +569,7 @@ export function buildApiRouter({ repo, config }) {
   router.put(`${expensePath}/:expenseId`, auth, loadGroup, loadExpense(), modify, validate(S.expenseSchema), wrap(async (req, res) => {
     if (req.group.archivedAt) throw conflict('This group is archived and read-only.');
     const old = req.expense;
-    const data = buildExpense(req.body, req.group);
+    const data = buildExpense(req.body, req.group, await repo.getExchangeRates(), old);
     const updated = await repo.updateExpense(req.group.id, old.id, { ...data, edited: true });
     await log(
       req.group,
@@ -705,6 +708,7 @@ export const ENDPOINTS = [
   ['POST', '/api/auth/change-password', 'authenticated', 'Change password'],
   ['POST', '/api/uploads/receipt', 'authenticated', 'Upload expense receipt to Supabase Storage'],
   ['POST', '/api/uploads/avatar', 'authenticated', 'Upload user avatar to Supabase Storage'],
+  ['GET', '/api/rates', 'authenticated', 'Current exchange rates to PKR'],
   ['GET', '/api/dashboard', 'authenticated', 'Executive KPIs, charts & cross-group activity'],
   ['GET', '/api/expenses', 'authenticated', 'Global paginated expense search & filters'],
   ['GET', '/api/groups', 'authenticated', 'List user groups'],

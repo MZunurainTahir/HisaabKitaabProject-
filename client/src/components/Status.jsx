@@ -1,21 +1,8 @@
+/** Reusable loading / empty / error / success building blocks used on every page. */
 export function Loading({ label = 'Loading…' }) {
   return (
     <div className="status status-loading" role="status" aria-live="polite">
-      <span className="spinner" aria-hidden="true" /> <span>{label}</span>
-    </div>
-  );
-}
-
-export function SkeletonCards({ count = 4 }) {
-  return (
-    <div className="kpi-grid" aria-hidden="true">
-      {Array.from({ length: count }).map((_, i) => (
-        <div className="card skeleton-card" key={i}>
-          <div className="skeleton skeleton-sm" />
-          <div className="skeleton skeleton-lg" />
-          <div className="skeleton skeleton-md" />
-        </div>
-      ))}
+      <span className="spinner" aria-hidden="true" /> {label}
     </div>
   );
 }
@@ -34,12 +21,11 @@ export function EmptyState({ title, children, action }) {
     <div className="empty">
       <strong>{title}</strong>
       {children && <p>{children}</p>}
-      {action && <div className="empty-action">{action}</div>}
+      {action}
     </div>
   );
 }
 
 export function RoleBadge({ role }) {
-  const norm = String(role || 'MEMBER').toUpperCase();
-  return <span className={`badge badge-role-${norm.toLowerCase()}`}>{norm}</span>;
+  return <span className={`badge badge-${role}`}>{role}</span>;
 }

@@ -566,6 +566,11 @@ export function buildApiRouter({ repo, config }) {
     res.json(publicExpense(req.expense, req.group, req.user))
   );
 
+  router.get(`${expensePath}/:expenseId/history`, auth, loadGroup, loadExpense({ allowDeleted: true }), wrap(async (req, res) => {
+    const list = await repo.listExpenseHistory(req.expense.id);
+    res.json({ history: list.map(h => ({ ...h, changedByName: findMember(req.group, h.changedBy)?.name ?? 'Unknown' })) });
+  }));
+
   router.put(`${expensePath}/:expenseId`, auth, loadGroup, loadExpense(), modify, validate(S.expenseSchema), wrap(async (req, res) => {
     if (req.group.archivedAt) throw conflict('This group is archived and read-only.');
     const old = req.expense;
@@ -723,6 +728,7 @@ export const ENDPOINTS = [
   ['DELETE', '/api/groups/:groupId/members/:memberId', 'OWNER, ADMIN', 'Remove unused member'],
   ['GET', '/api/groups/:groupId/expenses', 'group member', 'Paginated group expenses with filters'],
   ['POST', '/api/groups/:groupId/expenses', 'OWNER, ADMIN, MEMBER', 'Create expense'],
+  ['GET', '/api/groups/:groupId/expenses/:expenseId/history', 'group member', 'Previous versions of an expense'],
   ['PUT', '/api/groups/:groupId/expenses/:expenseId', 'OWNER, ADMIN, creator', 'Update expense'],
   ['DELETE', '/api/groups/:groupId/expenses/:expenseId', 'OWNER, ADMIN, creator', 'Soft delete expense'],
   ['POST', '/api/groups/:groupId/expenses/:expenseId/restore', 'OWNER, ADMIN, creator', 'Restore expense'],

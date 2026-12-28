@@ -10,9 +10,12 @@
     "test": "node --test src/lib/*.test.js"
   },
   "dependencies": {
+    "lucide-react": "^1.96.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0"
+    "react-router-dom": "^6.28.0",
+    "recharts": "^3.11.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.3",

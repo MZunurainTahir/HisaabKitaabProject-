@@ -6,38 +6,76 @@ export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [ready, setReady] = useState(!getToken()); // if there is a stored token we first verify it
+  const [ready, setReady] = useState(!getToken());
   const [authError, setAuthError] = useState('');
+  const [theme, setThemeState] = useState(() => {
+    try { return localStorage.getItem('hk_theme') || 'light'; } catch { return 'light'; }
+  });
 
-  const logout = useCallback(() => { setToken(null); setUser(null); }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('hk_theme', theme); } catch { /* ignore */ }
+  }, [theme]);
+
+  const setTheme = useCallback(next => {
+    setThemeState(next);
+    if (getToken()) {
+      api('/auth/profile', { method: 'PATCH', body: { theme: next } }).catch(() => {});
+    }
+  }, []);
+
+  const logout = useCallback(() => {
+    setToken(null);
+    setUser(null);
+  }, []);
 
   const verify = useCallback(() => {
-    if (!getToken()) return;
+    if (!getToken()) {
+      setReady(true);
+      return;
+    }
     setAuthError('');
     setReady(false);
     api('/auth/me')
-      .then(r => setUser(r.user))
+      .then(r => {
+        setUser(r.user);
+        if (r.user?.theme) setThemeState(r.user.theme);
+      })
       .catch(err => {
-        // Only an expired/invalid token logs the user out; a network problem keeps the token and offers Retry.
         if (err.status === 401) setToken(null);
         else setAuthError(err.message);
       })
       .finally(() => setReady(true));
   }, []);
 
-  useEffect(() => { onUnauthorized(logout); verify(); }, [logout, verify]);
+  useEffect(() => {
+    onUnauthorized(logout);
+    verify();
+  }, [logout, verify]);
 
   const value = useMemo(() => ({
-    user, ready, logout, authError, retry: verify,
-    async login(username, password) {
-      const r = await api('/auth/login', { method: 'POST', body: { username, password } });
-      setToken(r.token); setUser(r.user);
+    user,
+    ready,
+    logout,
+    authError,
+    retry: verify,
+    theme,
+    setTheme,
+    setUser,
+    async login(payload) {
+      const r = await api('/auth/login', { method: 'POST', body: payload });
+      setToken(r.token, { remember: !!payload.rememberMe });
+      setUser(r.user);
+      if (r.user?.theme) setThemeState(r.user.theme);
+      return r.user;
     },
-    async register(username, displayName, password) {
-      const r = await api('/auth/register', { method: 'POST', body: { username, displayName, password } });
-      setToken(r.token); setUser(r.user);
+    async register(payload) {
+      const r = await api('/auth/register', { method: 'POST', body: payload });
+      setToken(r.token, { remember: true });
+      setUser(r.user);
+      return r.user;
     }
-  }), [user, ready, logout, authError, verify]);
+  }), [user, ready, logout, authError, verify, theme, setTheme]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,39 +1,51 @@
-/**
- * Seed script: creates the four demo accounts and the Hunza & Skardu trip in MongoDB.
- *   npm run seed                (needs MONGODB_URI in .env)
- *   SEED_PASSWORD=Secret123 npm run seed
- * Passwords are NOT stored in the repository: if SEED_PASSWORD is not set, a random one is printed once.
- */
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { loadConfig } from '../src/config.js';
-import { createDemoTrip } from '../src/lib/demo.js';
-import { connectMongo, createMongoRepo } from '../src/repo/mongo.js';
-import mongoose from 'mongoose';
+import { createDemoGroup } from '../src/lib/demo.js';
+import { connectPostgres, createPostgresRepo } from '../src/repo/postgres.js';
 
 const config = loadConfig();
-await connectMongo(config.mongoUri);
-const repo = createMongoRepo();
+const pool = await connectPostgres(config.databaseUrl);
+const repo = createPostgresRepo(pool);
 
-if (process.argv.includes('--fresh')) {
-  await mongoose.connection.dropDatabase();
-  await Promise.all(Object.values(mongoose.models).map(m => m.init()));
-  console.log('Database cleared.');
-}
-
-const password = process.env.SEED_PASSWORD || crypto.randomBytes(5).toString('hex');
+const password = process.env.SEED_PASSWORD || `Demo@${crypto.randomBytes(4).toString('hex')}1`;
 const hash = await bcrypt.hash(password, config.bcryptRounds);
-const people = [['zun', 'Zun'], ['ali', 'Ali'], ['hira', 'Hira'], ['bilal', 'Bilal']];
-const users = {};
-for (const [username, displayName] of people) {
-  users[username] = (await repo.findUserByUsername(username)) || (await repo.createUser({ username, displayName, passwordHash: hash }));
-}
-await createDemoTrip(repo, { leader: users.zun, guests: { Ali: users.ali, Hira: users.hira, Bilal: users.bilal } });
 
-console.log('Seeded trip "Hunza & Skardu Expedition" with 7 expenses and 2 payments.');
-console.log(`Accounts (password: ${password})`);
-console.log('  zun   -> leader   (can do everything)');
-console.log('  ali   -> member   (edits only own expenses)');
-console.log('  hira  -> member');
-console.log('  bilal -> viewer   (read-only)');
+const people = [
+  ['zun@hisaabkitab.app', 'Zun', 'Tahir'],
+  ['ali@hisaabkitab.app', 'Ali', 'Raza'],
+  ['hira@hisaabkitab.app', 'Hira', 'Khan'],
+  ['bilal@hisaabkitab.app', 'Bilal', 'Ahmed']
+];
+
+const users = {};
+for (const [email, firstName, lastName] of people) {
+  users[firstName] = (await repo.findUserByEmail(email))
+    || (await repo.createUser({
+      email,
+      firstName,
+      lastName,
+      displayName: `${firstName} ${lastName}`,
+      dob: '1999-05-15',
+      passwordHash: hash
+    }));
+}
+
+const existingGroups = await repo.listGroupsForUser(users.Zun.id);
+if (existingGroups.length === 0) {
+  await createDemoGroup(repo, {
+    leader: users.Zun,
+    guests: { Ali: users.Ali, Hira: users.Hira, Bilal: users.Bilal }
+  });
+  console.log('Seeded "Hunza & Skardu Expedition, Autumn 2026" in Supabase PostgreSQL.');
+} else {
+  console.log('Demo group already exists for Zun.');
+}
+
+console.log(`Seeded accounts (password: ${password}):`);
+console.log('  zun@hisaabkitab.app   -> OWNER');
+console.log('  ali@hisaabkitab.app   -> ADMIN');
+console.log('  hira@hisaabkitab.app  -> MEMBER');
+console.log('  bilal@hisaabkitab.app -> VIEWER');
+
 await repo.close();

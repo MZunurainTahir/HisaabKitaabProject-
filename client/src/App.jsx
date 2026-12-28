@@ -1,36 +1,42 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
-import Header from './components/Header.jsx';
-import { ErrorBanner, Loading } from './components/Status.jsx';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
+import AppLayout from './components/AppLayout.jsx';
+import { ErrorBanner, Loading } from './components/Status.jsx';
 import AuthPage from './pages/AuthPage.jsx';
-import TripPage from './pages/TripPage.jsx';
-import TripsPage from './pages/TripsPage.jsx';
+import DashboardPage from './pages/DashboardPage.jsx';
+import GroupDetailPage from './pages/GroupDetailPage.jsx';
+import GroupsPage from './pages/GroupsPage.jsx';
+import InviteJoinPage from './pages/InviteJoinPage.jsx';
+import LandingPage from './pages/LandingPage.jsx';
+import LedgerPage from './pages/LedgerPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
 
 function Protected({ children }) {
   const { user, ready, authError, retry } = useAuth();
-  if (!ready) return <Loading label="Checking your session…" />;
-  if (!user && authError) return <ErrorBanner message={authError} onRetry={retry} />;
-  return user ? children : <Navigate to="/login" replace />;
+  const location = useLocation();
+  if (!ready) return <div className="center-screen"><Loading label="Checking your session…" /></div>;
+  if (!user && authError) return <div className="center-screen"><ErrorBanner message={authError} onRetry={retry} /></div>;
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+  return <AppLayout>{children}</AppLayout>;
 }
 
 export default function App() {
   return (
     <>
       <a className="skip-link" href="#main">Skip to content</a>
-      <Header />
-      <main id="main" className="container">
-        <Routes>
-          <Route path="/login" element={<AuthPage mode="login" />} />
-          <Route path="/register" element={<AuthPage mode="register" />} />
-          <Route path="/" element={<Protected><TripsPage /></Protected>} />
-          <Route path="/trips/:tripId" element={<Protected><TripPage /></Protected>} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
-      <footer className="footer">
-        <span>HisaabKitab · CS-344 Web Engineering · Group Project</span>
-        <span>Zun U Rain Tahir (Team Lead) · Ehsan Ullah Jamshed · Taha Hassnain Shah</span>
-      </footer>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<AuthPage mode="login" />} />
+        <Route path="/register" element={<AuthPage mode="register" />} />
+        <Route path="/dashboard" element={<Protected><DashboardPage /></Protected>} />
+        <Route path="/groups" element={<Protected><GroupsPage /></Protected>} />
+        <Route path="/groups/:groupId" element={<Protected><GroupDetailPage /></Protected>} />
+        <Route path="/invite/:inviteCode" element={<Protected><InviteJoinPage /></Protected>} />
+        <Route path="/ledger" element={<Protected><LedgerPage /></Protected>} />
+        <Route path="/profile" element={<Protected><ProfilePage /></Protected>} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
     </>
   );
 }

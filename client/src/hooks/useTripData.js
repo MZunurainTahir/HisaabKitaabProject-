@@ -6,16 +6,17 @@ import { api } from '../api.js';
  * and exposes loading / error state plus reload helpers.
  */
 export function useTripData(tripId, filters) {
-  const [core, setCore] = useState({ status: 'loading', error: '', trip: null, summary: null, settlements: [], activity: [] });
+  const [core, setCore] = useState({ status: 'loading', error: '', trip: null, summary: null, settlements: [], activity: [], topExpenses: [], categoryTotals: {} });
   const [list, setList] = useState({ status: 'loading', error: '', expenses: [] });
   const seq = useRef(0);
 
   const loadCore = useCallback(async () => {
     try {
-      const [trip, summary, s, a] = await Promise.all([
-        api(`/trips/${tripId}`), api(`/trips/${tripId}/summary`), api(`/trips/${tripId}/settlements`), api(`/trips/${tripId}/activity`)
+      const [trip, summary, s, a, top, cat] = await Promise.all([
+        api(`/trips/${tripId}`), api(`/trips/${tripId}/summary`), api(`/trips/${tripId}/settlements`), api(`/trips/${tripId}/activity`),
+        api(`/trips/${tripId}/top-expenses`), api(`/trips/${tripId}/category-totals`)
       ]);
-      setCore({ status: 'ready', error: '', trip, summary, settlements: s.settlements, activity: a.activity });
+      setCore({ status: 'ready', error: '', trip, summary, settlements: s.settlements, activity: a.activity, topExpenses: top.expenses, categoryTotals: cat.totals });
     } catch (err) {
       setCore(c => ({ ...c, status: 'error', error: err.message, notFound: err.status === 404 }));
     }

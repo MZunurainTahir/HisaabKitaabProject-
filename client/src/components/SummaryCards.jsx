@@ -1,4 +1,4 @@
-import { rs } from '../lib/format.js';
+import { prettyDate, rs } from '../lib/format.js';
 
 export function StatCards({ summary }) {
   const cards = [
@@ -37,16 +37,31 @@ export function BudgetBar({ summary }) {
   );
 }
 
-export function CategoryBars({ summary }) {
-  if (summary.byCategory.length === 0) return <p className="muted">No expenses yet.</p>;
-  const max = Math.max(...summary.byCategory.map(c => c.totalPaisa));
+export function CategoryBars({ totals }) {
+  const byCategory = Object.entries(totals || {}).map(([category, totalPaisa]) => ({ category, totalPaisa })).sort((a, b) => b.totalPaisa - a.totalPaisa);
+  if (byCategory.length === 0) return <p className="muted">No expenses yet.</p>;
+  const max = byCategory[0].totalPaisa;
   return (
     <ul className="bars">
-      {summary.byCategory.map(c => (
+      {byCategory.map(c => (
         <li key={c.category}>
           <span className="bars-label">{c.category}</span>
           <span className="bars-track"><span className="bars-fill" style={{ width: `${(c.totalPaisa / max) * 100}%` }} /></span>
           <span className="bars-value">{rs(c.totalPaisa)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function TopExpenses({ expenses }) {
+  if (!expenses || expenses.length === 0) return <p className="muted">No expenses yet.</p>;
+  return (
+    <ul className="activity">
+      {expenses.map(e => (
+        <li key={`${e.date}-${e.description}`}>
+          <span>{e.description} <strong className="bars-value">{rs(e.amountPaisa)}</strong></span>
+          <time dateTime={e.date}>{prettyDate(e.date)}</time>
         </li>
       ))}
     </ul>

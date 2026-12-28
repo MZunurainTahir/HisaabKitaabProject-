@@ -9,7 +9,7 @@ import ExpenseList, { Filters } from '../components/ExpenseList.jsx';
 import Members from '../components/Members.jsx';
 import Payments from '../components/Payments.jsx';
 import { ErrorBanner, Loading, RoleBadge } from '../components/Status.jsx';
-import { BudgetBar, CategoryBars, DailyBars, StatCards } from '../components/SummaryCards.jsx';
+import { BudgetBar, CategoryBars, DailyBars, StatCards, TopExpenses } from '../components/SummaryCards.jsx';
 import { useTripData } from '../hooks/useTripData.js';
 import { useToast } from '../toast.jsx';
 
@@ -94,8 +94,9 @@ export default function TripPage() {
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'overview' && (
           <div className="grid-2 gap">
-            <section className="card"><h2>Spending by category</h2><CategoryBars summary={summary} /></section>
+            <section className="card"><h2>Spending by category</h2><CategoryBars totals={core.categoryTotals} /></section>
             <section className="card"><h2>Daily spending</h2>{summary.byDay.length ? <DailyBars summary={summary} /> : <p className="muted">No expenses yet.</p>}</section>
+            <section className="card"><h2>Top expenses</h2><TopExpenses expenses={core.topExpenses} /></section>
           </div>
         )}
 

@@ -114,7 +114,6 @@ export default function AppLayout({ children }) {
             >
               <Menu size={20} />
             </button>
-            <span className="topbar-pill">Supabase PostgreSQL · Live Ledger</span>
           </div>
 
           <div className="topbar-right">
